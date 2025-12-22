@@ -1,7 +1,7 @@
 import sax from 'sax';
 import fs from 'fs';
 import UnicodeTrieBuilder from 'unicode-trie/builder.js';
-import { packSegProps, GCB, SB, WB, InCB } from './lib/unicodeSegPropInfo.ts';
+import { packSegProps, GCB, SB, WB, InCB } from './lib/unicodeSegPropInfo';
 
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -11,7 +11,7 @@ const projectRoot = path.resolve(__dirname, '..');
 
 const parser = sax.createStream(true, {});
 
-let segTrieBuilder = new UnicodeTrieBuilder();
+let segTrieBuilder = new UnicodeTrieBuilder(0, -1);
 
 const xmlFile = fs.createReadStream(path.resolve(projectRoot, "ucd.all.flat.xml"), 'utf8');
 xmlFile.pipe(parser);

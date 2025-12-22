@@ -38,7 +38,7 @@ export class cpPropClass implements cpProp {
     }
 
     public getGCB(codepoint: number | codePoint): number {
-        if (!this.initialized) {
+        if (!this.initialized || this.trie === null) {
             throw new Error("Not initialized");
         }
         if (typeof codepoint === 'object') {
@@ -48,7 +48,7 @@ export class cpPropClass implements cpProp {
     }
 
     public getInCB(codepoint: number | codePoint): number {
-        if (!this.initialized) {
+        if (!this.initialized || this.trie === null) {
             throw new Error("Not initialized");
         }
         if (typeof codepoint === 'object') {
@@ -58,7 +58,7 @@ export class cpPropClass implements cpProp {
     }
 
     public isExtPict(codepoint: number | codePoint): boolean {
-        if (!this.initialized) {
+        if (!this.initialized || this.trie === null) {
             throw new Error("Not initialized");
         }
         if (typeof codepoint === 'object') {

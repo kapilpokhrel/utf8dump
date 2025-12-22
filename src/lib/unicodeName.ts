@@ -34,7 +34,7 @@ export class cpNameClass implements cpName {
     }
 
     public getName(codepoint: number | codePoint): string {
-        if (!this.initialized) {
+        if (!this.initialized || this.db === null) {
             throw new Error("Not initialized");
         }
         
