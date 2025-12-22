@@ -38,8 +38,8 @@ export class cpPropClass implements cpProp {
     }
 
     public getGCB(codepoint: number | codePoint): number {
-        if (this.trie === null) {
-            throw new Error("Not initialized")
+        if (!this.initialized) {
+            throw new Error("Not initialized");
         }
         if (typeof codepoint === 'object') {
             return SegPropInfo.getGCB(this.trie.get(codepoint.value.int));
@@ -48,8 +48,8 @@ export class cpPropClass implements cpProp {
     }
 
     public getInCB(codepoint: number | codePoint): number {
-        if (this.trie === null) {
-            throw new Error("Not initialized")
+        if (!this.initialized) {
+            throw new Error("Not initialized");
         }
         if (typeof codepoint === 'object') {
             return SegPropInfo.getInCB(this.trie.get(codepoint.value.int));
@@ -58,8 +58,8 @@ export class cpPropClass implements cpProp {
     }
 
     public isExtPict(codepoint: number | codePoint): boolean {
-        if (this.trie === null) {
-            throw new Error("Not initialized")
+        if (!this.initialized) {
+            throw new Error("Not initialized");
         }
         if (typeof codepoint === 'object') {
             return SegPropInfo.isExtPict(this.trie.get(codepoint.value.int));

@@ -12,9 +12,11 @@ import {
 
 import { utf8Char } from "./utf8Parser";
 import { cpPropClass } from "./unicodeProp";
+import { cpNameClass } from "./unicodeName";
 import { GCB, InCB } from "./unicodeSegPropInfo";
 
 const unicodeProp = cpPropClass.getInstance();
+const unicodeName = cpNameClass.getInstance();
 
 const not = (parser: Parser<any>, name: string): Parser<typeof utf8Char> => either(lookAhead(parser))
     .chain(result => {
@@ -131,13 +133,59 @@ const extendedGraphemeCluster = choice([
     ]), 'crlf|Control|precore* core postcore*')
 ]);
 
+function getCodepointFromExGC(data: any) {
+    const cps: number[] = [];
+    function extractCps(obj: any) {
+        if (Array.isArray(obj)) {
+            for (const item of obj) {
+                extractCps(item);
+            }
+        } else if (typeof obj === 'object' && obj !== null) {
+            const matchtype = obj.matchType ?? '';
+            if (matchtype === 'codepoint' && obj.value && obj.value !== undefined) {
+                cps.push(obj.value.int)
+            } else {
+                extractCps(obj.value);
+            }
+        }
+
+    }
+    extractCps(data);
+    return cps;
+}
+
+function addNameToCodepoint(data: any) {
+    if (Array.isArray(data)) {
+        for (const item of data) {
+            addNameToCodepoint(item);
+        }
+    } else if (typeof data === 'object' && data !== null) {
+        const matchtype = data.matchType ?? '';
+        if (matchtype === 'codepoint' && data.value && data.value !== undefined) {
+            const name = unicodeName.getName(data.value.int);
+            data.value['name'] = name;
+        } else {
+            addNameToCodepoint(data.value);
+        }
+    }
+}
+
+
 (async () => {
     await unicodeProp.initialize();
+    await unicodeName.initialize();
 })().then(() => {
     const test = "त्रhello👩🏼‍❤️‍💋‍👨🏻";
     const res = many(withName(extendedGraphemeCluster, 'ExGC')).run(test);
     if (!res.isError) {
-        console.log(JSON.stringify(res.result, null, 2));
+        const result = res.result;
+        addNameToCodepoint(result);
+        console.log(JSON.stringify(result, null, 2));
+
+        for (const exGC of result) {
+            const cps = getCodepointFromExGC(exGC);
+            console.log(String.fromCodePoint(...cps), cps);
+        }
     } else {
         console.log(res);
     }

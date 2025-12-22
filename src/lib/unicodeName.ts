@@ -1,0 +1,51 @@
+import type { codePoint } from './utf8Parser';
+
+const cpNameURL = "/cpName.json.gz";
+
+interface cpName {
+    getName(codepoint: number | codePoint): string;
+}
+
+export class cpNameClass implements cpName {
+    private db: string[] | null = null;
+    private static instance: cpNameClass | null = null; // Singleton instance
+    private initialized: boolean = false;
+
+    private constructor() { }
+
+    public static getInstance(): cpNameClass {
+        if (!cpNameClass.instance) {
+            cpNameClass.instance = new cpNameClass();  // Create the singleton instance if it doesn't exist
+        }
+        return cpNameClass.instance;
+    }
+    
+    async initialize(): Promise<void> {
+        if (this.initialized) return;
+
+        const response = await fetch(cpNameURL);
+        if (!response.ok) {
+            throw new Error("Failed to fetch file");
+        }
+
+        const nameData = await response.json();
+        this.db = nameData.names;
+        this.initialized = true;
+    }
+
+    public getName(codepoint: number | codePoint): string {
+        if (!this.initialized) {
+            throw new Error("Not initialized");
+        }
+        
+        let cp = codepoint;
+        if (typeof codepoint === 'object') {
+            cp = (codepoint as codePoint).value.int;
+        }
+        
+        if (this.db === null) {
+            throw new Error("Not initialized");
+        }
+        return this.db[cp as number];
+    }
+}

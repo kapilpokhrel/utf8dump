@@ -11,14 +11,38 @@ const projectRoot = path.resolve(__dirname, '..');
 
 const parser = sax.createStream(true, {});
 
-let trieBuilder = new UnicodeTrieBuilder();
+let segTrieBuilder = new UnicodeTrieBuilder();
 
 const xmlFile = fs.createReadStream(path.resolve(projectRoot, "ucd.all.flat.xml"), 'utf8');
 xmlFile.pipe(parser);
 
-parser.on('opentag', (node) => {
+type SaxNode = {
+    name: string;
+    attributes: { [key: string]: string };
+};
+
+let insideChar = false;
+let lastNode: SaxNode | null = null;
+let na: string = "";
+let codepointName: (string)[] = []
+
+parser.on('opentag', (node: SaxNode) => {
     if (node.name === 'char') {
-        const value = packSegProps({
+        insideChar = true;
+        lastNode = node;
+    }
+
+    if (node.name === 'name-alias') {
+        if (na === '' || node.attributes.type == 'abbreviation') {
+            na = node.attributes.alias;
+        }
+    }
+});
+
+parser.on('closetag', (tag: string) => {
+    if (tag === 'char') {
+        const node = lastNode ?? { name: "", attributes: {} }
+        const segValues = packSegProps({
             gcb: GCB[node.attributes.GCB ?? 'XX'],
             incb: InCB[node.attributes.InCB ?? 'None'],
             wb: WB[node.attributes.WB ?? 'XX'],
@@ -33,20 +57,38 @@ parser.on('opentag', (node) => {
             EComp: (node.attributes.EComp ?? 'N') === 'Y',
             ExtPict: (node.attributes.ExtPict ?? 'N') === 'Y',
         });
+        
+        if (node.attributes.na ?? "" !== "") {
+            na = node.attributes.na;
+        }
+        
         if ('cp' in node.attributes) {
             const codepoint = parseInt(node.attributes['cp'], 16);
-            trieBuilder.set(codepoint, value);
+            console.log(codepoint.toString(16), na);
+            segTrieBuilder.set(codepoint, segValues);
+            codepointName[codepoint] = na;
         } else if ('first-cp' in node.attributes) {
             const firstCP = parseInt(node.attributes['first-cp'], 16);
             const lastCP = parseInt(node.attributes['last-cp'], 16);
-            trieBuilder.setRange(firstCP, lastCP, value);
+            segTrieBuilder.setRange(firstCP, lastCP, segValues);
+            
+            const setRange = <T>(obj: {[key: number]: T} , firstIndex: number, lastIndex: number, value: T) => {
+              for (let i = firstIndex; i <= lastIndex; i++) {
+                obj[i] = value;
+              }
+            }
+            setRange(codepointName, firstCP, lastCP, na);
         }
+
+        insideChar = false;
+        na = "";
     }
 });
 
 parser.on('end', () => {
     console.log('Parsing complete.');
-    fs.writeFileSync(path.resolve(projectRoot, "public/data.trie"), trieBuilder.toBuffer());
+    fs.writeFileSync(path.resolve(projectRoot, "public/data.trie"), segTrieBuilder.toBuffer());
+    fs.writeFileSync(path.resolve(projectRoot, "public/cpName.json"), JSON.stringify({ "names": codepointName }));
 });
 
 parser.on('error', (err) => {
