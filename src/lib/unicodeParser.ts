@@ -14,6 +14,7 @@ import { utf8Char } from "./utf8Parser";
 import { cpPropClass } from "./unicodeProp";
 import { cpNameClass } from "./unicodeName";
 import { GCB, InCB } from "./unicodeSegPropInfo";
+import { GC_NAME, BLOCK_NAME, SCRIPT_NAME } from "./unicodeGeneralPropInfo";
 
 const unicodeProp = cpPropClass.getInstance();
 const unicodeName = cpNameClass.getInstance();
@@ -154,18 +155,24 @@ function getCodepointFromExGC(data: any) {
     return cps;
 }
 
-function addNameToCodepoint(data: any) {
+function addInfoToCodepoint(data: any) {
     if (Array.isArray(data)) {
         for (const item of data) {
-            addNameToCodepoint(item);
+            addInfoToCodepoint(item);
         }
     } else if (typeof data === 'object' && data !== null) {
         const matchtype = data.matchType ?? '';
         if (matchtype === 'codepoint' && data.value && data.value !== undefined) {
             const name = unicodeName.getName(data.value.int);
+            const gc = unicodeProp.getGC(data.value.int);
+            const blk = unicodeProp.getBlk(data.value.int);
+            const sc = unicodeProp.getSc(data.value.int);
             data.value['name'] = name;
+            data.value['General-Category'] = GC_NAME[gc];
+            data.value['Block'] = BLOCK_NAME[blk];
+            data.value['Script'] = SCRIPT_NAME[sc];
         } else {
-            addNameToCodepoint(data.value);
+            addInfoToCodepoint(data.value);
         }
     }
 }
@@ -175,11 +182,11 @@ function addNameToCodepoint(data: any) {
     await unicodeProp.initialize();
     await unicodeName.initialize();
 })().then(() => {
-    const test = "त्रhello👩🏼‍❤️‍💋‍👨🏻";
+    const test = "4️⃣2️⃣त्रhello👩🏼‍❤️‍💋‍👨🏻";
     const res = many(withName(extendedGraphemeCluster, 'ExGC')).run(test);
     if (!res.isError) {
         const result = res.result;
-        addNameToCodepoint(result);
+        addInfoToCodepoint(result);
         console.log(JSON.stringify(result, null, 2));
 
         for (const exGC of result) {

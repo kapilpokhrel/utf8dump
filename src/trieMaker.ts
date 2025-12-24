@@ -1,7 +1,8 @@
 import sax from 'sax';
 import fs from 'fs';
 import UnicodeTrieBuilder from 'unicode-trie/builder.js';
-import { packSegProps, GCB, SB, WB, InCB } from './lib/unicodeSegPropInfo';
+import { packSegProps, GCB, SB, WB, InCB } from './lib/unicodeSegPropInfo.ts';
+import { packGeneralProps, GC, BLOCK, SCRIPT } from './lib/unicodeGeneralPropInfo.ts';
 
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -9,11 +10,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 
-const parser = sax.createStream(true, {});
 
-let segTrieBuilder = new UnicodeTrieBuilder(0, -1);
+const segPropTrieBuilder = new UnicodeTrieBuilder(0, 0);
+const generalPropTrieBuilder = new UnicodeTrieBuilder(0, 0);
+const codepointName: (string)[] = []
 
 const xmlFile = fs.createReadStream(path.resolve(projectRoot, "ucd.all.flat.xml"), 'utf8');
+const parser = sax.createStream(true, {});
 xmlFile.pipe(parser);
 
 type SaxNode = {
@@ -24,7 +27,6 @@ type SaxNode = {
 let insideChar = false;
 let lastNode: SaxNode | null = null;
 let na: string = "";
-let codepointName: (string)[] = []
 
 parser.on('opentag', (node: SaxNode) => {
     if (node.name === 'char') {
@@ -32,7 +34,7 @@ parser.on('opentag', (node: SaxNode) => {
         lastNode = node;
     }
 
-    if (node.name === 'name-alias') {
+    if (node.name === 'name-alias' && insideChar === true) {
         if (na === '' || node.attributes.type == 'abbreviation') {
             na = node.attributes.alias;
         }
@@ -42,7 +44,8 @@ parser.on('opentag', (node: SaxNode) => {
 parser.on('closetag', (tag: string) => {
     if (tag === 'char') {
         const node = lastNode ?? { name: "", attributes: {} }
-        const segValues = packSegProps({
+
+        const segPropValues = packSegProps({
             gcb: GCB[node.attributes.GCB ?? 'XX'],
             incb: InCB[node.attributes.InCB ?? 'None'],
             wb: WB[node.attributes.WB ?? 'XX'],
@@ -57,6 +60,12 @@ parser.on('closetag', (tag: string) => {
             EComp: (node.attributes.EComp ?? 'N') === 'Y',
             ExtPict: (node.attributes.ExtPict ?? 'N') === 'Y',
         });
+
+        const generalPropValues = packGeneralProps({
+            gc: GC[node.attributes.gc ?? 'XX'],
+            block: BLOCK[node.attributes.blk ?? 'XX'],
+            script: SCRIPT[node.attributes.sc ?? 'XX']
+        })
         
         if (node.attributes.na ?? "" !== "") {
             na = node.attributes.na;
@@ -64,13 +73,17 @@ parser.on('closetag', (tag: string) => {
         
         if ('cp' in node.attributes) {
             const codepoint = parseInt(node.attributes['cp'], 16);
-            console.log(codepoint.toString(16), na);
-            segTrieBuilder.set(codepoint, segValues);
+
+            segPropTrieBuilder.set(codepoint, segPropValues);
+            generalPropTrieBuilder.set(codepoint, generalPropValues);
+
             codepointName[codepoint] = na;
         } else if ('first-cp' in node.attributes) {
             const firstCP = parseInt(node.attributes['first-cp'], 16);
             const lastCP = parseInt(node.attributes['last-cp'], 16);
-            segTrieBuilder.setRange(firstCP, lastCP, segValues);
+
+            segPropTrieBuilder.setRange(firstCP, lastCP, segPropValues);
+            generalPropTrieBuilder.setRange(firstCP, lastCP, generalPropValues);
             
             const setRange = <T>(obj: {[key: number]: T} , firstIndex: number, lastIndex: number, value: T) => {
               for (let i = firstIndex; i <= lastIndex; i++) {
@@ -87,7 +100,8 @@ parser.on('closetag', (tag: string) => {
 
 parser.on('end', () => {
     console.log('Parsing complete.');
-    fs.writeFileSync(path.resolve(projectRoot, "public/data.trie"), segTrieBuilder.toBuffer());
+    fs.writeFileSync(path.resolve(projectRoot, "public/segProp.trie"), segPropTrieBuilder.toBuffer());
+    fs.writeFileSync(path.resolve(projectRoot, "public/generalProp.trie"), generalPropTrieBuilder.toBuffer());
     fs.writeFileSync(path.resolve(projectRoot, "public/cpName.json"), JSON.stringify({ "names": codepointName }));
 });
 
