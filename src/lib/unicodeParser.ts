@@ -10,14 +10,14 @@ import {
     many1,
 } from "arcsecond";
 
-import { utf8Char } from "./utf8Parser";
+import { utf8Char, type codePoint } from "./utf8Parser";
 import { cpPropClass } from "./unicodeProp";
 import { cpNameClass } from "./unicodeName";
 import { GCB, InCB } from "./unicodeSegPropInfo";
 import { GC_NAME, BLOCK_NAME, SCRIPT_NAME } from "./unicodeGeneralPropInfo";
 
-const unicodeProp = cpPropClass.getInstance();
-const unicodeName = cpNameClass.getInstance();
+export const unicodeProp = cpPropClass.getInstance();
+export const unicodeName = cpNameClass.getInstance();
 
 const not = (parser: Parser<any>, name: string): Parser<typeof utf8Char> => either(lookAhead(parser))
     .chain(result => {
@@ -120,7 +120,7 @@ const core = choice([
     withName(conjunctCluster, 'conjunctCluster'),
     withName(
         not(choice([gcb(GCB.CN), gcb(GCB.CR), gcb(GCB.LF)]), "Not Control | CR | LF"),
-        '[^Control CR LF]'
+        '[Non-Control CR LF]'
     )
 ]);
 
@@ -134,8 +134,9 @@ const extendedGraphemeCluster = choice([
     ]), 'crlf|Control|precore* core postcore*')
 ]);
 
-function getCodepointFromExGC(data: any) {
-    const cps: number[] = [];
+export function getCodepointFromExGC(data: any) {
+    const cps: codePoint[] = [];
+    let coreType = '';
     function extractCps(obj: any) {
         if (Array.isArray(obj)) {
             for (const item of obj) {
@@ -144,18 +145,24 @@ function getCodepointFromExGC(data: any) {
         } else if (typeof obj === 'object' && obj !== null) {
             const matchtype = obj.matchType ?? '';
             if (matchtype === 'codepoint' && obj.value && obj.value !== undefined) {
-                cps.push(obj.value.int)
+                cps.push(obj)
             } else {
+                if (matchtype === 'core' && obj.value && obj.value !== undefined) {
+                    coreType = obj.value.matchType;
+                }
                 extractCps(obj.value);
             }
         }
 
     }
     extractCps(data);
-    return cps;
+    return {
+        cps: cps,
+        coreType: coreType
+    }
 }
 
-function addInfoToCodepoint(data: any) {
+export function addInfoToCodepoint(data: any) {
     if (Array.isArray(data)) {
         for (const item of data) {
             addInfoToCodepoint(item);
@@ -177,24 +184,11 @@ function addInfoToCodepoint(data: any) {
     }
 }
 
-
-(async () => {
+export async function Initialize() {
     await unicodeProp.initialize();
     await unicodeName.initialize();
-})().then(() => {
-    const test = "4️⃣2️⃣त्रhello👩🏼‍❤️‍💋‍👨🏻";
-    const res = many(withName(extendedGraphemeCluster, 'ExGC')).run(test);
-    if (!res.isError) {
-        const result = res.result;
-        addInfoToCodepoint(result);
-        console.log(JSON.stringify(result, null, 2));
+}
 
-        for (const exGC of result) {
-            const cps = getCodepointFromExGC(exGC);
-            console.log(String.fromCodePoint(...cps), cps);
-        }
-    } else {
-        console.log(res);
-    }
-});
-
+export function parseUnicode(text: string)  {
+    return many(withName(extendedGraphemeCluster, 'ExGC')).run(text);
+}
