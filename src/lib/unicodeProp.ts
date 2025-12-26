@@ -3,8 +3,8 @@ import type { codePoint } from './utf8Parser';
 import * as SegPropInfo from "./unicodeSegPropInfo";
 import * as GeneralPropInfo from "./unicodeGeneralPropInfo";
 
-const segPropTrieUrl = "/segProp.trie";
-const generalPropTrieUrl = "/generalProp.trie";
+const segPropTrieUrl = "/utf8dump/segProp.trie";
+const generalPropTrieUrl = "/utf8dump/generalProp.trie";
 
 interface cpProp {
     getGCB(codepoint: number | codePoint): number;
