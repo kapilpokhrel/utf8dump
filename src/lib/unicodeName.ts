@@ -19,16 +19,38 @@ export class cpNameClass implements cpName {
         }
         return cpNameClass.instance;
     }
-    
+
     async initialize(): Promise<void> {
         if (this.initialized) return;
 
-        const response = await fetch(cpNameURL);
+        const response = await fetch(
+            cpNameURL,
+            {
+                headers: {
+                    "Accept-Encoding": "gzip, br",
+                }
+            }
+        );
+
         if (!response.ok) {
             throw new Error("Failed to fetch file");
         }
 
-        const nameData = await response.json();
+        let buf = await response.arrayBuffer();
+
+        const bytes = new Uint8Array(buf);
+
+        // gzip magic number: 1F 8B
+        const isGzip = bytes.length >= 2 &&
+            bytes[0] === 0x1f &&
+            bytes[1] === 0x8b;
+
+        if (isGzip) {
+            const ds = new DecompressionStream("gzip");
+            buf = await new Response(new Blob([buf]).stream().pipeThrough(ds)).arrayBuffer();
+        }
+        const nameData = JSON.parse(new TextDecoder().decode(buf));
+
         this.db = nameData.names;
         this.initialized = true;
     }
@@ -37,12 +59,12 @@ export class cpNameClass implements cpName {
         if (!this.initialized || this.db === null) {
             throw new Error("Not initialized");
         }
-        
+
         let cp = codepoint;
         if (typeof codepoint === 'object') {
             cp = (codepoint as codePoint).value.int;
         }
-        
+
         if (this.db === null) {
             throw new Error("Not initialized");
         }

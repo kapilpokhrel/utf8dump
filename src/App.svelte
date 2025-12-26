@@ -9,13 +9,22 @@
 
     let inputValue: string = $state("");
     let res = $derived(uParser.parseUnicode(inputValue));
+    let filledRes = $derived.by(() => {
+        if (!res.isError) {
+            const copied_res = JSON.parse(JSON.stringify(res));
+            uParser.addInfoToResult(copied_res.result);
+            return copied_res;
+        } else {
+            return {};
+        }
+    });
 
     let toggleState = $state(false);
 
     onMount(async () => {
         await uParser.Initialize();
         loading = false;
-        inputValue = "👩🏻‍❤️‍👨🏼🇺🇳4️⃣2️⃣श्री";
+        inputValue = String.fromCodePoint(...[0x1f469, 0x1f3fb, 0x200d, 0x2764, 0xfe0f, 0x200d, 0x1f468, 0x1f3fc, 0x1f1fa, 0x1f1f3, 0x34, 0xfe0f, 0x20e3, 0x32, 0xfe0f, 0x20e3, 0x936, 0x94d, 0x930, 0x940]);
 
         window.addEventListener("message", () => {
             sendDataToIframe();
@@ -26,7 +35,7 @@
         const iframe = document.getElementById("jsoncrackEmbed") as HTMLIFrameElement;
 
         if (iframe && toggleState && !res.isError) {
-            const json = JSON.stringify(res.result, null, 2);
+            const json = JSON.stringify(filledRes);
             if (iframe.contentWindow !== null) {
                 iframe.contentWindow.postMessage(
                     {
@@ -54,7 +63,7 @@
                 </p>
                 <p class="text-slate-600">
                     Or, use the following toggle switch to enable nerd mode to
-                    see the complete parser graph
+                    see the complete parser information 
                 </p>
                 <ToggleSwitch
                     label={"Nerd Mode"}

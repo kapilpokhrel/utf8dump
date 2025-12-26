@@ -134,7 +134,7 @@ const extendedGraphemeCluster = choice([
     ]), 'crlf|Control|precore* core postcore*')
 ]);
 
-export function getCodepointFromExGC(data: any) {
+export function getCodepointFromExGC(data: any): { cps: codePoint[], coreType: string} {
     const cps: codePoint[] = [];
     let coreType = '';
     function extractCps(obj: any) {
@@ -162,10 +162,10 @@ export function getCodepointFromExGC(data: any) {
     }
 }
 
-export function addInfoToCodepoint(data: any) {
+export function addInfoToResult(data: any) {
     if (Array.isArray(data)) {
         for (const item of data) {
-            addInfoToCodepoint(item);
+            addInfoToResult(item);
         }
     } else if (typeof data === 'object' && data !== null) {
         const matchtype = data.matchType ?? '';
@@ -174,12 +174,17 @@ export function addInfoToCodepoint(data: any) {
             const gc = unicodeProp.getGC(data.value.int);
             const blk = unicodeProp.getBlk(data.value.int);
             const sc = unicodeProp.getSc(data.value.int);
+            data.value.bytes = `[${data.value.bytes.map((b:number) => b.toString(16).toUpperCase()).join(", ")}]`;
+            data.value['glyph'] = String.fromCodePoint(data.value.int);
             data.value['name'] = name;
             data.value['General-Category'] = GC_NAME[gc];
             data.value['Block'] = BLOCK_NAME[blk];
             data.value['Script'] = SCRIPT_NAME[sc];
         } else {
-            addInfoToCodepoint(data.value);
+            if (matchtype === 'ExtendedGraphemeCluster') {
+                data.value['ligature'] = String.fromCodePoint(...getCodepointFromExGC(data).cps.map((c: codePoint) => c.value.int));
+            }
+            addInfoToResult(data.value);
         }
     }
 }
@@ -190,5 +195,5 @@ export async function Initialize() {
 }
 
 export function parseUnicode(text: string)  {
-    return many(withName(extendedGraphemeCluster, 'ExGC')).run(text);
+    return many(withName(extendedGraphemeCluster, 'ExtendedGraphemeCluster')).run(text);
 }
