@@ -1,6 +1,5 @@
 import type { codePoint } from './utf8Parser';
-
-const cpNameURL = "/utf8dump/cpName.json.gz";
+import cpNameURL from "../data/cpName.json.gz?url";
 
 interface cpName {
     getName(codepoint: number | codePoint): string;

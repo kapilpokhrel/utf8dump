@@ -100,9 +100,9 @@ parser.on('closetag', (tag: string) => {
 
 parser.on('end', () => {
     console.log('Parsing complete.');
-    fs.writeFileSync(path.resolve(projectRoot, "public/segProp.trie"), segPropTrieBuilder.toBuffer());
-    fs.writeFileSync(path.resolve(projectRoot, "public/generalProp.trie"), generalPropTrieBuilder.toBuffer());
-    fs.writeFileSync(path.resolve(projectRoot, "public/cpName.json"), JSON.stringify({ "names": codepointName }));
+    fs.writeFileSync(path.resolve(projectRoot, "src/data/segProp.trie"), segPropTrieBuilder.toBuffer());
+    fs.writeFileSync(path.resolve(projectRoot, "src/data/generalProp.trie"), generalPropTrieBuilder.toBuffer());
+    fs.writeFileSync(path.resolve(projectRoot, "src/data/cpName.json"), JSON.stringify({ "names": codepointName }));
 });
 
 parser.on('error', (err) => {
